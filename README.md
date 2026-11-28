@@ -38,7 +38,10 @@ docker compose up -d --no-build --wait
 | 提交运行 | `POST /api/runs` | 传 `label`、`dataset_id` 和 `settings`，空对象使用默认门槛，返回 HTTP 202 和运行编号 |
 | 查看结果 | `GET /api/runs/{id}` | 等待 `status` 为 `completed`，查看 `result.tables`，`failed` 时查看 `error` |
 | 签核 | `POST /api/runs/{id}/review` | 管理员提交 `{"decision":"approved","note":"已核对套件与搁置清单"}`，每次完成运行可签核一次 |
-| 下载正式 CSV | `GET /api/runs/{id}/export/{key}` | 签核通过后按表键下载 |
+| 下载正式 CSV | `GET /api/runs/{id}/export/{key}` | 签核通过后按表键下载；破坏检测开抽期间按交接规则锁定相关套件行 |
+| 开抽破坏检测 | `POST /api/runs/{id}/destructive-draw` | 仅复核通过的运行可开抽；每个运行只认先定的那对，并发与重试都返回同一方案（首次 201，其后 200） |
+| 查看抽料方案 | `GET /api/runs/{id}/destructive-draw` | 返回固定的抽中两件、各批命中概率、锁定袋与取走后剩料复核值 |
+| 确认取走 | `POST /api/runs/{id}/destructive-draw/confirm` | 实物取走后确认，重复确认幂等，随后放出剩料下载 |
 
 | 表键 | 用途 |
 |---|---|
@@ -59,7 +62,7 @@ curl --fail-with-body -sS \
 
 ## 本地开发
 
-领域接口位于 `backend/src/domain/project.py`。`records.py` 校验台账和尺寸，`scaling.py` 冻结历史标尺，`ward.py` 建树，`cuts.py` 比选切树和套件，`reports.py` 生成导出。角色、运行状态、复核决定分别由 `Role`、`RunStatus`、`Decision` 定义于 `backend/src/constants/workflow.py`，用于鉴权、运行详情及签核。台账用途 `train`、`holdout`、`pending` 定义于领域 `settings.py`，由导入校验和计算入口共用。
+领域接口位于 `backend/src/domain/project.py`。`records.py` 校验台账和尺寸，`scaling.py` 冻结历史标尺，`ward.py` 建树，`cuts.py` 比选切树和套件，`draws.py` 在获批建议套件上做破坏检测抽料设计，`reports.py` 生成导出。角色、运行状态、复核决定和抽料状态分别由 `Role`、`RunStatus`、`Decision`、`DrawStatus` 定义于 `backend/src/constants/workflow.py`，用于鉴权、运行详情、签核及交接锁定。台账用途 `train`、`holdout`、`pending` 定义于领域 `settings.py`，由导入校验和计算入口共用。
 
 在 `backend/` 安装 `requirements.txt` 并配置数据库、Redis 和令牌密钥后，可分别运行 `python -m uvicorn src.main:app --port 19437` 和 `python -m src.worker`。只验证算法时，从批次根目录执行以下命令。oracle 只依赖 Python 标准库与本项目领域模块。
 

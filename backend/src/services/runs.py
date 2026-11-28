@@ -7,6 +7,7 @@ from src.constants.workflow import Decision, Role, RunStatus
 from src.domain.project import SPEC
 from src.models.review import Review
 from src.models.run import Run
+from src.services import draws as draw_service
 from src.services.audit import record
 from src.services.catalog import get_dataset
 from src.services.queue import notify_worker
@@ -66,5 +67,5 @@ def export_table(session, run_id, key, actor):
         raise HTTPException(409, '复核通过后可下载正式 CSV')
     for table in run.result['tables']:
         if table['key'] == key:
-            return table
+            return draw_service.apply_handoff_lock(table, draw_service.current_draw(session, run_id))
     raise LookupError('找不到结果表')

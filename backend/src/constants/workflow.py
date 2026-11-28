@@ -17,3 +17,8 @@ class RunStatus(StrEnum):
 class Decision(StrEnum):
     APPROVED = 'approved'
     REJECTED = 'rejected'
+
+
+class DrawStatus(StrEnum):
+    DRAWN = 'drawn'
+    CONFIRMED = 'confirmed'
